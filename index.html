@@ -1,0 +1,590 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PromptCraft">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><defs><linearGradient id=%22g%22 x1=%220%22 x2=%221%22 y2=%221%22><stop offset=%220%22 stop-color=%22%23a78bfa%22/><stop offset=%2250%25%22 stop-color=%22%23f472b6%22/><stop offset=%22100%25%22 stop-color=%22%2360a5fa%22/></linearGradient></defs><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22url(%23g)%22/><text x=%2250%22 y=%2268%22 text-anchor=%22middle%22 font-size=%2250%22>✨</text></svg>">
+<title>PromptCraft - AI 图片提示词生成器</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131f;
+    --card: #1a1a2e;
+    --accent: #a78bfa;
+    --accent2: #f472b6;
+    --accent3: #60a5fa;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --border: #1e1e3a;
+    --glow: rgba(167,139,250,0.15);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; inset:0;
+    background: radial-gradient(ellipse at 20% 0%, rgba(167,139,250,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 100%, rgba(244,114,182,0.06) 0%, transparent 60%),
+                radial-gradient(ellipse at 50% 50%, rgba(96,165,250,0.04) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .app { position:relative; z-index:1; max-width:900px; margin:0 auto; padding:40px 24px 60px; }
+
+  /* Header */
+  .header { text-align:center; margin-bottom:40px; }
+  .logo {
+    font-size:2.4rem; font-weight:800; letter-spacing:-0.02em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent3));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    background-clip:text;
+    margin-bottom:8px;
+  }
+  .subtitle { color:var(--text2); font-size:0.95rem; }
+
+  /* Prompt Output */
+  .output-card {
+    background: var(--card);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:20px 24px;
+    margin-bottom:24px;
+    position:relative;
+    box-shadow: 0 0 40px var(--glow);
+    transition: box-shadow 0.4s;
+  }
+  .output-card:hover { box-shadow: 0 0 60px rgba(167,139,250,0.25); }
+  .output-label {
+    font-size:0.75rem; text-transform:uppercase; letter-spacing:0.1em;
+    color: var(--accent); margin-bottom:10px; font-weight:600;
+  }
+  .prompt-text {
+    font-size:1.05rem; line-height:1.7; color:var(--text);
+    min-height:60px; word-break:break-word;
+  }
+  .prompt-text:empty::before {
+    content: '点击下方标签开始生成...'; color:var(--text2); opacity:0.5;
+  }
+  .output-actions {
+    display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;
+  }
+  .btn {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:8px 18px; border-radius:10px; border:none;
+    font-size:0.88rem; font-weight:600; cursor:pointer;
+    transition: all 0.2s; font-family:inherit;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color:#fff;
+  }
+  .btn-primary:hover { transform:translateY(-1px); box-shadow: 0 8px 25px rgba(167,139,250,0.35); }
+  .btn-ghost {
+    background: transparent; border:1px solid var(--border); color:var(--text2);
+  }
+  .btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-sm { padding:6px 14px; font-size:0.8rem; }
+
+  /* Categories */
+  .categories { display:flex; flex-direction:column; gap:18px; }
+  .category { }
+  .cat-header {
+    display:flex; align-items:center; gap:8px; margin-bottom:10px;
+  }
+  .cat-icon { font-size:1.1rem; }
+  .cat-name {
+    font-size:0.8rem; text-transform:uppercase; letter-spacing:0.06em;
+    color:var(--text2); font-weight:600;
+  }
+  .tags { display:flex; flex-wrap:wrap; gap:8px; }
+  .tag { -webkit-tap-highlight-color:transparent;
+    padding:7px 15px; border-radius:20px;
+    background: var(--surface); border:1px solid var(--border);
+    color:var(--text2); font-size:0.85rem; cursor:pointer;
+    transition: all 0.2s; user-select:none;
+    position:relative; overflow:hidden;
+  }
+  .tag:hover { border-color:var(--accent); color:var(--text); }
+  .tag.active {
+    background: linear-gradient(135deg, rgba(167,139,250,0.25), rgba(244,114,182,0.2));
+    border-color: var(--accent); color: var(--text);
+    box-shadow: 0 0 18px rgba(167,139,250,0.2);
+  }
+  .tag .emoji { margin-right:4px; }
+
+  /* Footer info */
+  .info-bar {
+    display:flex; align-items:center; justify-content:center; gap:16px;
+    margin-top:36px; padding-top:24px; border-top:1px solid var(--border);
+    color:var(--text2); font-size:0.8rem; flex-wrap:wrap;
+  }
+  .info-bar span { display:inline-flex; align-items:center; gap:5px; }
+
+  /* Toast */
+  .toast {
+    position:fixed; bottom:32px; left:50%; transform:translateX(-50%) translateY(100px);
+    background: var(--card); border:1px solid var(--accent);
+    color:var(--text); padding:10px 24px; border-radius:12px;
+    font-size:0.9rem; font-weight:600;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    transition: transform 0.35s cubic-bezier(0.16,1,0.3,1);
+    z-index:100; pointer-events:none;
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+
+  /* Favorites Panel */
+  .fav-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:50;
+    opacity:0; pointer-events:none; transition:opacity 0.3s;
+  }
+  .fav-overlay.open { opacity:1; pointer-events:auto; }
+  .fav-panel {
+    position:fixed; top:0; right:0; bottom:0; width:420px; max-width:90vw;
+    background:var(--surface); border-left:1px solid var(--border);
+    z-index:51; transform:translateX(100%);
+    transition:transform 0.35s cubic-bezier(0.16,1,0.3,1);
+    display:flex; flex-direction:column;
+  }
+  .fav-panel.open { transform:translateX(0); }
+  .fav-panel-header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:20px 24px; border-bottom:1px solid var(--border);
+  }
+  .fav-panel-header h2 { font-size:1.1rem; display:flex; align-items:center; gap:8px; }
+  .fav-panel-header .count { color:var(--accent); font-size:0.85rem; }
+  .fav-close {
+    background:none; border:none; color:var(--text2); font-size:1.4rem;
+    cursor:pointer; padding:4px 8px; border-radius:8px; transition:all 0.2s;
+  }
+  .fav-close:hover { color:var(--text); background:var(--border); }
+  .fav-list {
+    flex:1; overflow-y:auto; padding:16px 24px;
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .fav-list:empty::after {
+    content:'还没有收藏的提示词~'; color:var(--text2); text-align:center;
+    padding:60px 0; font-size:0.9rem; opacity:0.6;
+  }
+  .fav-item {
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:14px 16px; position:relative; transition:all 0.2s;
+  }
+  .fav-item:hover { border-color:var(--accent); }
+  .fav-item-text {
+    font-size:0.88rem; line-height:1.6; color:var(--text);
+    margin-bottom:10px; word-break:break-word;
+  }
+  .fav-item-actions { display:flex; gap:8px; }
+  .fav-item-actions .btn { font-size:0.75rem; padding:5px 12px; }
+  .fav-panel-footer {
+    padding:16px 24px; border-top:1px solid var(--border);
+    display:flex; gap:10px;
+  }
+  .fav-panel-footer .btn { flex:1; justify-content:center; font-size:0.82rem; }
+  .btn-danger { background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.3); }
+  .btn-danger:hover { background:rgba(239,68,68,0.25); }
+
+  /* Fav badge */
+  .fav-badge {
+    display:inline-flex; align-items:center; gap:4px;
+    background:var(--accent); color:#fff; font-size:0.7rem; font-weight:700;
+    padding:2px 8px; border-radius:10px; margin-left:6px;
+    opacity:0; transform:scale(0.8); transition:all 0.25s;
+  }
+  .fav-badge.show { opacity:1; transform:scale(1); }
+
+  @media (max-width:640px) {
+    .fav-panel { width:100vw; max-width:100vw; }
+  }
+
+  @media (max-width:640px) {
+    .app { padding:24px 16px 40px; }
+    .logo { font-size:1.8rem; }
+    .prompt-text { font-size:0.95rem; }
+    .tag { -webkit-tap-highlight-color:transparent; padding:6px 12px; font-size:0.8rem; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <h1 class="logo">PromptCraft</h1>
+    <p class="subtitle">点点标签，一键生成精美 AI 绘图提示词</p>
+  </header>
+
+  <div class="output-card">
+    <div class="output-label">✨ 生成的提示词</div>
+    <div class="prompt-text" id="promptOutput"></div>
+    <div class="output-actions">
+      <button class="btn btn-primary" onclick="copyPrompt()">📋 复制提示词</button>
+      <button class="btn btn-ghost" onclick="randomGenerate()">🎲 随机生成</button>
+      <button class="btn btn-ghost" onclick="saveFavorite()">💾 收藏</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearAll()">🗑 清空</button>
+          <button class="btn btn-ghost" onclick="toggleFavorites()" style="position:relative">
+            📂 收藏夹 <span class="fav-badge" id="favBadge">0</span>
+          </button>
+    </div>
+  </div>
+
+  <div class="categories" id="categories"></div>
+
+  <div class="info-bar">
+    <span>🎨 风格</span><span>💡 光影</span><span>📐 构图</span><span>🎭 情绪</span><span>🌈 色彩</span><span>✨ 画质</span>
+  </div>
+</div>
+
+<!-- Favorites Panel -->
+<div class="fav-overlay" id="favOverlay" onclick="toggleFavorites()"></div>
+<div class="fav-panel" id="favPanel">
+  <div class="fav-panel-header">
+    <h2>📂 收藏夹 <span class="count" id="favCount"></span></h2>
+    <button class="fav-close" onclick="toggleFavorites()">✕</button>
+  </div>
+  <div class="fav-list" id="favList"></div>
+  <div class="fav-panel-footer">
+    <button class="btn btn-primary" onclick="exportFavorites()">📥 导出全部</button>
+    <button class="btn btn-danger" onclick="clearFavorites()">🗑 清空收藏</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const categories = [
+  {
+    icon: '👤', name: '主体',
+    tags: [
+      { label:'少女', emoji:'👧', en:'a beautiful young woman' },
+      { label:'少年', emoji:'🧑', en:'a handsome young man' },
+      { label:'战士', emoji:'⚔️', en:'a fierce warrior' },
+      { label:'法师', emoji:'🧙', en:'a powerful mage' },
+      { label:'精灵', emoji:'🧝', en:'an elegant elf' },
+      { label:'机器人', emoji:'🤖', en:'a futuristic robot' },
+      { label:'猫咪', emoji:'🐱', en:'a majestic cat' },
+      { label:'龙', emoji:'🐉', en:'a magnificent dragon' },
+      { label:'风景', emoji:'🏔️', en:'a breathtaking landscape' },
+      { label:'城市', emoji:'🌃', en:'a sprawling cityscape' },
+      { label:'花卉', emoji:'🌸', en:'delicate blooming flowers' },
+      { label:'抽象', emoji:'🌀', en:'an abstract composition' },
+    ]
+  },
+  {
+    icon: '🎨', name: '风格',
+    tags: [
+      { label:'赛博朋克', emoji:'🌆', en:'cyberpunk style, neon-lit' },
+      { label:'奇幻', emoji:'🧝', en:'fantasy art style' },
+      { label:'水墨', emoji:'🖌️', en:'traditional Chinese ink wash painting style' },
+      { label:'浮世绘', emoji:'🌊', en:'ukiyo-e Japanese woodblock print style' },
+      { label:'油画', emoji:'🖼️', en:'oil painting style, rich textures' },
+      { label:'水彩', emoji:'🎨', en:'watercolor painting style, soft washes' },
+      { label:'极简', emoji:'◻️', en:'minimalist style, clean lines' },
+      { label:'巴洛克', emoji:'👑', en:'baroque style, ornate and dramatic' },
+      { label:'像素', emoji:'👾', en:'pixel art style, retro game aesthetic' },
+      { label:'蒸汽朋克', emoji:'⚙️', en:'steampunk style, brass and gears' },
+      { label:'波普', emoji:'💥', en:'pop art style, bold and colorful' },
+      { label:'皮克斯', emoji:'🎬', en:'Pixar-style 3D render, charming' },
+    ]
+  },
+  {
+    icon: '💡', name: '光影',
+    tags: [
+      { label:'黄金时刻', emoji:'🌅', en:'golden hour lighting, warm sunset glow' },
+      { label:'电影光', emoji:'🎥', en:'cinematic lighting, dramatic shadows' },
+      { label:'柔光', emoji:'☁️', en:'soft diffused lighting, ethereal glow' },
+      { label:'霓虹光', emoji:'💜', en:'neon lighting, vibrant colored glow' },
+      { label:'逆光', emoji:'🔆', en:'backlit, rim lighting, silhouettes' },
+      { label:'月光', emoji:'🌙', en:'moonlight, cool silver tones' },
+      { label:'烛光', emoji:'🕯️', en:'candlelight, warm intimate glow' },
+      { label:'工作室光', emoji:'📸', en:'studio lighting, professional three-point' },
+      { label:'丁达尔', emoji:'☀️', en:'god rays, volumetric lighting' },
+      { label:'蓝调时刻', emoji:'🌌', en:'blue hour, twilight atmosphere' },
+    ]
+  },
+  {
+    icon: '📐', name: '构图',
+    tags: [
+      { label:'特写', emoji:'🔍', en:'close-up shot, intimate detail' },
+      { label:'中景', emoji:'🎬', en:'medium shot' },
+      { label:'全景', emoji:'🌄', en:'wide shot, sweeping vista' },
+      { label:'俯瞰', emoji:'🦅', en:'birds-eye view, aerial perspective' },
+      { label:'仰视', emoji:'⬆️', en:'low angle, heroic perspective' },
+      { label:'对称', emoji:'🪞', en:'symmetrical composition, perfect balance' },
+      { label:'三分法', emoji:'📏', en:'rule of thirds composition' },
+      { label:'景深', emoji:'📷', en:'shallow depth of field, bokeh background' },
+      { label:'倾斜', emoji:'📐', en:'Dutch angle, dynamic tilt' },
+      { label:'框景', emoji:'🪟', en:'framed composition, natural vignette' },
+    ]
+  },
+  {
+    icon: '🎭', name: '情绪',
+    tags: [
+      { label:'宁静', emoji:'😌', en:'serene, peaceful atmosphere' },
+      { label:'神秘', emoji:'🌫️', en:'mysterious, enigmatic mood' },
+      { label:'史诗', emoji:'⚡', en:'epic, grandiose, awe-inspiring' },
+      { label:'浪漫', emoji:'💕', en:'romantic, dreamy, tender' },
+      { label:'忧郁', emoji:'🌧️', en:'melancholic, wistful, pensive' },
+      { label:'欢快', emoji:'🎉', en:'joyful, vibrant, uplifting' },
+      { label:'恐怖', emoji:'👻', en:'eerie, haunting, spine-chilling' },
+      { label:'孤独', emoji:'🚶', en:'lonely, isolated, contemplative' },
+      { label:'希望', emoji:'🌟', en:'hopeful, radiant, inspiring' },
+      { label:'怀旧', emoji:'📻', en:'nostalgic, vintage, wistful' },
+    ]
+  },
+  {
+    icon: '🌈', name: '色彩',
+    tags: [
+      { label:'莫兰迪', emoji:'🫒', en:'Morandi muted color palette' },
+      { label:'黑白', emoji:'⬛', en:'black and white, high contrast monochrome' },
+      { label:'暖色调', emoji:'🔥', en:'warm color palette, amber and gold' },
+      { label:'冷色调', emoji:'❄️', en:'cool color palette, blue and teal' },
+      { label:'粉彩', emoji:'🍬', en:'pastel colors, soft and dreamy' },
+      { label:'鲜艳', emoji:'🌈', en:'vibrant saturated colors' },
+      { label:'双色', emoji:'🎯', en:'duotone color scheme' },
+      { label:'大地色', emoji:'🧱', en:'earthy natural tones' },
+      { label:'金属色', emoji:'🪙', en:'metallic, gold and silver accents' },
+    ]
+  },
+  {
+    icon: '✨', name: '画质',
+    tags: [
+      { label:'8K', emoji:'🖥️', en:'8K resolution, ultra high detail' },
+      { label:'超写实', emoji:'📸', en:'photorealistic, hyperrealistic' },
+      { label:'HDR', emoji:'🌟', en:'HDR, high dynamic range' },
+      { label:'锐利', emoji:'🔪', en:'tack sharp focus, intricate details' },
+      { label:'虚幻引擎', emoji:'🎮', en:'Unreal Engine 5 render' },
+      { label:'Octane', emoji:'💎', en:'Octane render, ray tracing' },
+      { label:'概念艺术', emoji:'🎨', en:'concept art, artstation quality' },
+      { label:'获奖', emoji:'🏆', en:'award-winning photography' },
+    ]
+  }
+];
+
+let activeTags = {};
+
+function buildUI() {
+  const container = document.getElementById('categories');
+  categories.forEach((cat, ci) => {
+    const div = document.createElement('div');
+    div.className = 'category';
+    div.innerHTML = `<div class="cat-header"><span class="cat-icon">${cat.icon}</span><span class="cat-name">${cat.name}</span></div><div class="tags"></div>`;
+    const tagsDiv = div.querySelector('.tags');
+    cat.tags.forEach((tag, ti) => {
+      const btn = document.createElement('button');
+      btn.className = 'tag';
+      btn.innerHTML = `<span class="emoji">${tag.emoji}</span>${tag.label}`;
+      btn.onclick = () => toggleTag(ci, ti);
+      tagsDiv.appendChild(btn);
+    });
+    container.appendChild(div);
+  });
+}
+
+function toggleTag(ci, ti) {
+  const key = `${ci}-${ti}`;
+  if (activeTags[key]) {
+    delete activeTags[key];
+  } else {
+    activeTags[key] = { ci, ti };
+  }
+  updateUI();
+  generatePrompt();
+}
+
+function updateUI() {
+  const allTags = document.querySelectorAll('.tag');
+  let idx = 0;
+  categories.forEach((cat, ci) => {
+    cat.tags.forEach((_, ti) => {
+      const key = `${ci}-${ti}`;
+      allTags[idx].classList.toggle('active', !!activeTags[key]);
+      idx++;
+    });
+  });
+}
+
+function generatePrompt() {
+  const parts = [];
+  // Order by category
+  categories.forEach((cat, ci) => {
+    cat.tags.forEach((tag, ti) => {
+      const key = `${ci}-${ti}`;
+      if (activeTags[key]) parts.push(tag.en);
+    });
+  });
+  const prompt = parts.length ? parts.join(', ') + ', masterpiece, best quality' : '';
+  document.getElementById('promptOutput').textContent = prompt;
+}
+
+function randomGenerate() {
+  clearAll(false);
+  // Pick 0-2 tags randomly from each category
+  categories.forEach((cat, ci) => {
+    const n = Math.random() < 0.3 ? 2 : Math.random() < 0.6 ? 1 : 0;
+    const indices = [...Array(cat.tags.length).keys()];
+    // Shuffle
+    for (let i = indices.length-1; i>0; i--) {
+      const j = Math.floor(Math.random()*(i+1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+    for (let k=0; k<Math.min(n, cat.tags.length); k++) {
+      activeTags[`${ci}-${indices[k]}`] = { ci, ti: indices[k] };
+    }
+  });
+  updateUI();
+  generatePrompt();
+}
+
+function clearAll(update=true) {
+  activeTags = {};
+  if (update) { updateUI(); generatePrompt(); }
+}
+
+function copyPrompt() {
+  const text = document.getElementById('promptOutput').textContent;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => showToast('✅ 已复制到剪贴板'));
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timeout);
+  t._timeout = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// --- Favorites (localStorage) ---
+function loadFavorites() { try { return JSON.parse(localStorage.getItem('promptcraft_favs') || '[]'); } catch(e) { return []; } }
+function saveFavoritesToStorage(favs) { localStorage.setItem('promptcraft_favs', JSON.stringify(favs)); updateFavBadge(); }
+
+function saveFavorite() {
+  const text = document.getElementById('promptOutput').textContent;
+  if (!text) { showToast('⚠️ 没有可收藏的提示词'); return; }
+  const favs = loadFavorites();
+  if (favs.includes(text)) { showToast('📌 已收藏过了'); return; }
+  favs.unshift(text);
+  saveFavoritesToStorage(favs);
+  showToast('💾 已收藏');
+}
+
+function toggleFavorites() {
+  const panel = document.getElementById('favPanel');
+  const overlay = document.getElementById('favOverlay');
+  const open = panel.classList.contains('open');
+  if (open) { panel.classList.remove('open'); overlay.classList.remove('open'); }
+  else { renderFavorites(); panel.classList.add('open'); overlay.classList.add('open'); }
+}
+
+function renderFavorites() {
+  const favs = loadFavorites();
+  const list = document.getElementById('favList');
+  document.getElementById('favCount').textContent = `(${favs.length})`;
+  list.innerHTML = '';
+  favs.forEach((text, i) => {
+    const item = document.createElement('div');
+    item.className = 'fav-item';
+    item.innerHTML = `
+      <div class="fav-item-text">${escapeHtml(text)}</div>
+      <div class="fav-item-actions">
+        <button class="btn btn-primary btn-sm" onclick="copyFav(${i})">📋 复制</button>
+        <button class="btn btn-ghost btn-sm" onclick="useFav(${i})">🔄 查看</button>
+        <button class="btn btn-danger btn-sm" onclick="removeFav(${i})">✕</button>
+      </div>`;
+    list.appendChild(item);
+  });
+}
+
+function copyFav(i) {
+  const favs = loadFavorites();
+  navigator.clipboard.writeText(favs[i]).then(() => showToast('✅ 已复制'));
+}
+
+function useFav(i) {
+  const favs = loadFavorites();
+  document.getElementById('promptOutput').textContent = favs[i];
+  toggleFavorites();
+  showToast('🔄 已加载到主面板');
+}
+
+function removeFav(i) {
+  const favs = loadFavorites();
+  favs.splice(i, 1);
+  saveFavoritesToStorage(favs);
+  renderFavorites();
+  showToast('🗑 已移除');
+}
+
+function clearFavorites() {
+  if (!confirm('确定清空所有收藏？')) return;
+  saveFavoritesToStorage([]);
+  renderFavorites();
+  showToast('🗑 已清空');
+}
+
+function exportFavorites() {
+  const favs = loadFavorites();
+  if (!favs.length) { showToast('⚠️ 收藏夹为空'); return; }
+  const text = favs.map((t,i) => `${i+1}. ${t}`).join('\n\n');
+  const blob = new Blob([text], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `promptcraft-favorites-${new Date().toISOString().slice(0,10)}.txt`;
+  a.click();
+  showToast(`📥 已导出 ${favs.length} 条提示词`);
+}
+
+function updateFavBadge() {
+  const favs = loadFavorites();
+  const badge = document.getElementById('favBadge');
+  if (!badge) return;
+  badge.textContent = favs.length;
+  if (favs.length > 0) badge.classList.add('show');
+  else badge.classList.remove('show');
+}
+
+function escapeHtml(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+// Init
+updateFavBadge();
+buildUI();
+</script>
+<!-- Install Banner -->
+<div id="installBanner" style="display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--accent);border-radius:16px;padding:14px 20px;z-index:40;box-shadow:0 12px 40px rgba(0,0,0,0.6);align-items:center;gap:12px;max-width:90vw;">
+  <span style="font-size:0.9rem;">📱 添加到主屏幕，像 App 一样使用</span>
+  <button id="installBtn" class="btn btn-primary btn-sm" style="white-space:nowrap;">安装</button>
+  <button onclick="document.getElementById('installBanner').style.display='none'" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.1rem;padding:2px 6px;">✕</button>
+</div>
+
+<script>
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBanner').style.display = 'flex';
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') document.getElementById('installBanner').style.display = 'none';
+  deferredPrompt = null;
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
+
+
